@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ultimate CCTV POE Calculator V2.0</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'gray-750': '#334155', // Custom dark shade for cards
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState } = React;
+
+    // --- TRANSLATION DATA ---
+    const translations = {
+      en: {
+        title: "Ultimate CCTV POE Calculator",
+        subtitle: "Power • UPS • Cable Distance • Storage",
+        power: "⚡ Power", ups: "🔋 UPS", cable: "📏 Cable", storage: "💾 Storage",
+
+        // Power
+        cameraSetup: "Camera Setup", cameras: "Cameras", powerPerCamera: "Power/Camera (W)",
+        irNightVision: "IR Night Vision", irPower: "IR Power (W)", poeSwitch: "POE Switch",
+        totalBudget: "Total Budget (W)", safetyBuffer: "Safety Buffer (%)", nvrPower: "NVR Power (W)",
+        results: "Results", perCamera: "Per Camera", allCameras: "All Cameras", totalSystem: "Total System",
+        withBuffer: "With Buffer", utilization: "Utilization", maxCameras: "Max cameras",
+        optimal: "✓ OPTIMAL", marginal: "⚠ MARGINAL", insufficient: "✗ INSUFFICIENT",
+        optimalText: (num, rem) => `Safe to run ${num} cameras. Remaining: ${rem}W`,
+        marginalText: (util) => `Works but high load (${util}%). Consider upgrade.`,
+        insufficientText: (deficit, max) => `Deficit: ${deficit}W. Max cameras: ${max}`,
+
+        // UPS
+        upsConfig: "UPS Configuration", upsRating: "UPS Rating (VA)", desiredRuntime: "Desired Runtime (hrs)",
+        batteryAh: "Battery Ah", numBatteries: "Number of Batteries", upsAnalysis: "UPS Analysis",
+        load: "Load", runtime: "Runtime", battery: "Battery", min: "min", hours: "hours",
+        upsAdequate: "✓ UPS ADEQUATE", shortRuntime: "⚠ SHORT RUNTIME", upsUndersized: "✗ UPS UNDERSIZED",
+        runtimeMet: (min, hr) => `Runtime: ${min} minutes. Meets ${hr}hr requirement.`,
+        runtimeShort: (min, needed) => `Only ${min}min runtime. Need ${needed}min.`,
+        upsOverloaded: (load, needed) => `UPS overloaded at ${load}%. Recommended: ${needed}VA`,
+        recommendations: "💡 Recommendations", recommendedUPS: "Recommended UPS:", forRuntime: "For runtime:",
+        currentCapacity: "Current capacity:",
+
+        // Cable
+        cableConfig: "Cable Configuration", cableType: "Cable Type", cableLength: "Cable Length (m)",
+        cableAnalysis: "Cable Analysis", voltageDrop: "Voltage Drop", atCamera: "At Camera",
+        maxDistance: "Max Distance", cableOK: "✓ CABLE OK", highDrop: "⚠ HIGH DROP", tooLong: "✗ TOO LONG",
+        cableSafe: (len, drop) => `${len}m is safe. Voltage drop only ${drop}%.`,
+        cableHighDrop: (drop, max) => `${drop}% drop is high. Keep under ${max}m for best results.`,
+        cableTooLong: (len, max) => `${len}m exceeds safe limit. Max distance: ${max}m. Use POE extender.`,
+        guidelines: "📏 Distance Guidelines", maxStandard: "Standard POE: Max 100m (328ft)",
+        yourSetupMax: (max, w) => `Your setup: Safe up to ${max}m at ${w}W`,
+        beyondMax: (max) => `Beyond ${max}m: Use POE extender or fiber`,
+        bestPerformance: "Best performance: Keep under 70m",
+
+        // Storage
+        recordingSettings: "Recording Settings", resolution: "Resolution", recordingDays: "Recording Days",
+        storageReq: "Storage Requirements", perCameraDay: "Per Camera/Day", totalStorage: "Total Storage",
+        bandwidth: "Bandwidth", hddRecommendations: "💾 HDD Recommendations", minimumHDD: "Minimum HDD:",
+        surveillanceGrade: "Surveillance-grade HDDs recommended (WD Purple, Seagate SkyHawk)",
+        addOverhead: (overhead) => `Add 20% extra for overhead: ${overhead}TB`,
+        raid: (raid) => `RAID 1 for redundancy: ${raid}TB total`,
+      },
+      es: {
+        title: "Calculadora POE y Almacenamiento CCTV Definitiva",
+        subtitle: "Energía • SAI • Distancia de Cable • Almacenamiento",
+        power: "⚡ Energía", ups: "🔋 SAI (UPS)", cable: "📏 Cable", storage: "💾 Almacenamiento",
+
+        // Power
+        cameraSetup: "Configuración de Cámara", cameras: "Cámaras", powerPerCamera: "Potencia/Cámara (W)",
+        irNightVision: "Visión Nocturna IR", irPower: "Potencia IR (W)", poeSwitch: "Switch POE",
+        totalBudget: "Presupuesto Total (W)", safetyBuffer: "Margen de Seguridad (%)", nvrPower: "Potencia NVR (W)",
+        results: "Resultados", perCamera: "Por Cámara", allCameras: "Todas las Cámaras", totalSystem: "Sistema Total",
+        withBuffer: "Con Margen", utilization: "Utilización", maxCameras: "Cámaras máx.",
+        optimal: "✓ ÓPTIMO", marginal: "⚠ MARGINAL", insufficient: "✗ INSUFICIENTE",
+        optimalText: (num, rem) => `Seguro para ${num} cámaras. Restante: ${rem}W`,
+        marginalText: (util) => `Funciona, pero carga alta (${util}%). Considere actualizar.`,
+        insufficientText: (deficit, max) => `Déficit: ${deficit}W. Máx. cámaras: ${max}`,
+        
+        // UPS
+        upsConfig: "Configuración del SAI", upsRating: "Clasificación SAI (VA)", desiredRuntime: "Tiempo de Ejecución Deseado (hrs)",
+        batteryAh: "Batería Ah", numBatteries: "Número de Baterías", upsAnalysis: "Análisis del SAI",
+        load: "Carga", runtime: "Tiempo de Ejecución", battery: "Batería", min: "min", hours: "horas",
+        upsAdequate: "✓ SAI ADECUADO", shortRuntime: "⚠ EJECUCIÓN CORTA", upsUndersized: "✗ SAI INSUFICIENTE",
+        runtimeMet: (min, hr) => `Tiempo de ejecución: ${min} minutos. Cumple con el requisito de ${hr} horas.`,
+        runtimeShort: (min, needed) => `Solo ${min}min de ejecución. Necesita ${needed}min.`,
+        upsOverloaded: (load, needed) => `SAI sobrecargado al ${load}%. Recomendado: ${needed}VA`,
+        recommendations: "💡 Recomendaciones", recommendedUPS: "SAI Recomendado:", forRuntime: "Para tiempo de ejecución:",
+        currentCapacity: "Capacidad actual:",
+
+        // Cable
+        cableConfig: "Configuración del Cable", cableType: "Tipo de Cable", cableLength: "Longitud del Cable (m)",
+        cableAnalysis: "Análisis del Cable", voltageDrop: "Caída de Tensión", atCamera: "En la Cámara",
+        maxDistance: "Distancia Máx.", cableOK: "✓ CABLE OK", highDrop: "⚠ CAÍDA ALTA", tooLong: "✗ DEMASIADO LARGO",
+        cableSafe: (len, drop) => `${len}m es seguro. Caída de tensión solo ${drop}%.`,
+        cableHighDrop: (drop, max) => `${drop}% de caída es alta. Mantenga por debajo de ${max}m para mejores resultados.`,
+        cableTooLong: (len, max) => `${len}m excede el límite seguro. Distancia máx.: ${max}m. Use extensor POE.`,
+        guidelines: "📏 Pautas de Distancia", maxStandard: "POE Estándar: Máx. 100m (328ft)",
+        yourSetupMax: (max, w) => `Su configuración: Segura hasta ${max}m a ${w}W`,
+        beyondMax: (max) => `Más allá de ${max}m: Use extensor POE o fibra`,
+        bestPerformance: "Mejor rendimiento: Mantenga por debajo de 70m",
+
+        // Storage
+        recordingSettings: "Configuración de Grabación", resolution: "Resolución", recordingDays: "Días de Grabación",
+        storageReq: "Requisitos de Almacenamiento", perCameraDay: "Por Cámara/Día", totalStorage: "Almacenamiento Total",
+        bandwidth: "Ancho de Banda", hddRecommendations: "💾 Recomendaciones de HDD", minimumHDD: "HDD Mínimo:",
+        surveillanceGrade: "Se recomiendan HDDs de grado de vigilancia (WD Purple, Seagate SkyHawk)",
+        addOverhead: (overhead) => `Agregue un 20% adicional por gastos generales: ${overhead}TB`,
+        raid: (raid) => `RAID 1 para redundancia: ${raid}TB total`,
+      }
+    };
+
+    // --- SVG ICONS (For Professional Look) ---
+    const CheckIcon = () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>;
+    const AlertIcon = () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.3 16c-.77 1.333.192 3 1.732 3z" /></svg>;
+    const ErrorIcon = () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>;
+    const InfoIcon = () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
+
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('power');
+      const [language, setLanguage] = useState('en');
+      const T = translations[language];
+
+      // Power Config (Initial values from your file)
+      const [numCameras, setNumCameras] = useState(24);
+      const [cameraWattage, setCameraWattage] = useState(12);
+      const [irActive, setIrActive] = useState(true);
+      const [irWattage, setIrWattage] = useState(3);
+      const [switchBudget, setSwitchBudget] = useState(370);
+      const [bufferPercent, setBufferPercent] = useState(25);
+      const [nvrWattage, setNvrWattage] = useState(50);
+      
+      // UPS Config
+      const [upsVA, setUpsVA] = useState(1500);
+      const [batteryAh, setBatteryAh] = useState(9);
+      const [numBatteries, setNumBatteries] = useState(2);
+      const [desiredRuntime, setDesiredRuntime] = useState(2);
+      
+      // Cable Config
+      const [cableLength, setCableLength] = useState(50);
+      const [cableType, setCableType] = useState('cat6');
+      
+      // Storage Config
+      const [resolution, setResolution] = useState('4mp');
+      const [fps, setFps] = useState(15);
+      const [recordingDays, setRecordingDays] = useState(30);
+
+      // --- CALCULATIONS (UNCHANGED LOGIC) ---
+      // Power
+      const actualCameraW = irActive ? cameraWattage + irWattage : cameraWattage;
+      const totalCameraW = numCameras * actualCameraW;
+      const totalSystemW = totalCameraW + nvrWattage;
+      const requiredW = totalSystemW * (1 + bufferPercent / 100);
+      const remaining = switchBudget - requiredW;
+      const utilization = (requiredW / switchBudget) * 100;
+      const maxCameras = Math.floor((switchBudget - nvrWattage) / (actualCameraW * (1 + bufferPercent / 100)));
+      const powerOK = remaining >= 0;
+      const powerOptimal = utilization <= 80;
+
+      // UPS
+      const upsMaxW = upsVA * 0.6;
+      const upsLoad = (totalSystemW / upsMaxW) * 100;
+      const batteryWh = 12 * batteryAh * numBatteries;
+      const runtimeHours = (batteryWh * 0.85) / totalSystemW;
+      const runtimeMin = runtimeHours * 60;
+      const neededVA = Math.ceil((totalSystemW * 1.3) / 0.6 / 100) * 100;
+      const neededAh = (totalSystemW * desiredRuntime) / (12 * 0.85);
+      const upsOK = upsLoad <= 80;
+      const runtimeOK = runtimeHours >= desiredRuntime;
+
+      // Cable
+      const resistanceMap = { 'cat5e': 0.125, 'cat6': 0.09, 'cat6a': 0.08 };
+      const resistance = resistanceMap[cableType] || 0.09;
+      const voltage = 48;
+      const current = actualCameraW / voltage;
+      const voltageDrop = current * resistance * cableLength * 2;
+      const voltageAtCamera = voltage - voltageDrop;
+      const dropPercent = (voltageDrop / voltage) * 100;
+      const maxDistance = (voltage * 0.1) / (current * resistance * 2);
+      const cableOK = voltageAtCamera >= 38;
+      const cableOptimal = dropPercent <= 5;
+
+      // Storage
+      const bitrates = { '2mp': 2048, '4mp': 4096, '5mp': 6144, '8mp': 8192 };
+      const bitrate = (bitrates[resolution] * (fps / 30) * 0.5); 
+      const dailyGB = (bitrate * 24 * 3600) / 8 / 1024 / 1024;
+      const totalGB = dailyGB * numCameras * recordingDays;
+      const totalTB = totalGB / 1024;
+      const bandwidth = (bitrate * numCameras) / 1024;
+      const recommendedHDD = Math.ceil(totalTB / 2) * 2;
+      const recommendedHDDOverhead = (recommendedHDD * 1.2).toFixed(0);
+      const recommendedHDDRaid = recommendedHDD * 2;
+
+
+      // --- Utility Component for Status Boxes ---
+      const StatusBox = ({ title, value, unit, colorClass, icon }) => (
+        <div className="bg-gray-800 p-4 rounded-xl shadow-lg border border-gray-700 hover:border-cyan-500 transition duration-300">
+          <div className="flex justify-between items-center mb-2">
+            <div className="text-sm text-gray-400 font-medium">{title}</div>
+            <div className={`w-6 h-6 ${colorClass}`}>{icon}</div>
+          </div>
+          <div className={`text-3xl font-extrabold ${colorClass}`}>{value}</div>
+          <div className="text-xs text-gray-500 mt-1">{unit}</div>
+        </div>
+      );
+
+      return (
+        // Updated Background for Dark Mode
+        <div className="min-h-screen bg-gray-900 p-4 font-sans">
+          <div className="max-w-6xl mx-auto">
+            <div className="bg-gray-800 rounded-2xl shadow-2xl shadow-gray-900/50 overflow-hidden border border-gray-700">
+              
+              {/* Header */}
+              <div className="bg-gradient-to-r from-cyan-600 to-blue-800 p-6">
+                <div className="flex justify-between items-center">
+                  <h1 className="text-3xl font-extrabold text-white tracking-wide">{T.title}</h1>
+                  <select value={language} onChange={e => setLanguage(e.target.value)}
+                    className="px-3 py-1 bg-gray-700 text-white rounded-lg shadow-md font-semibold border border-cyan-400">
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                  </select>
+                </div>
+                <p className="text-cyan-200 text-sm mt-1 opacity-80">{T.subtitle}</p>
+              </div>
+
+              {/* Tabs */}
+              <div className="bg-gray-700 border-b border-gray-600 flex overflow-x-auto">
+                {['power', 'ups', 'cable', 'storage'].map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`px-6 py-4 font-bold transition-all duration-200 ${
+                      activeTab === tab
+                        ? 'bg-gray-800 text-cyan-400 border-b-4 border-cyan-400'
+                        : 'text-gray-400 hover:bg-gray-750 hover:text-white'
+                    }`}
+                  >
+                    {T[tab]}
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-8 space-y-10">
+                
+                {/* POWER TAB */}
+                {activeTab === 'power' && (
+                  <>
+                    {/* Input Panel */}
+                    <div className="grid md:grid-cols-2 gap-8">
+                      <InputCard title={T.cameraSetup} color="blue">
+                        <div className="space-y-4">
+                          <Input label={T.cameras} value={numCameras} setter={setNumCameras} type="number" color="blue" />
+                          <Input label={T.powerPerCamera} value={cameraWattage} setter={setCameraWattage} type="number" step="0.5" color="blue" />
+                          
+                          <div className="p-3 bg-gray-700 rounded-lg border border-gray-600">
+                            <label className="flex items-center justify-between mb-2">
+                              <span className="font-semibold text-gray-300">{T.irNightVision}</span>
+                              <Toggle isActive={irActive} toggle={setIrActive} />
+                            </label>
+                            {irActive && (
+                              <Input label={T.irPower} value={irWattage} setter={setIrWattage} type="number" step="0.5" placeholder={T.irPower} color="blue" />
+                            )}
+                          </div>
+                        </div>
+                      </InputCard>
+
+                      <InputCard title={T.poeSwitch} color="indigo">
+                        <div className="space-y-4">
+                          <Input label={T.totalBudget} value={switchBudget} setter={setSwitchBudget} type="number" color="indigo" />
+                          <Input label={T.safetyBuffer} value={bufferPercent} setter={setBufferPercent} type="number" color="indigo" />
+                          <Input label={T.nvrPower} value={nvrWattage} setter={setNvrWattage} type="number" color="indigo" />
+                        </div>
+                      </InputCard>
+                    </div>
+
+                    {/* Results Panel */}
+                    <div className="rounded-xl p-6 border-2 border-gray-700 bg-gray-800 shadow-xl">
+                      <h3 className="text-2xl font-bold mb-6 text-white border-b border-gray-700 pb-3">{T.results}</h3>
+                      
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+                        <StatusBox title={T.perCamera} value={actualCameraW.toFixed(1)} unit="W" colorClass="text-gray-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.allCameras} value={totalCameraW.toFixed(1)} unit="W" colorClass="text-gray-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.totalSystem} value={totalSystemW.toFixed(1)} unit="W" colorClass="text-cyan-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.withBuffer} value={requiredW.toFixed(1)} unit="W" colorClass="text-blue-400" icon={<InfoIcon />} />
+                      </div>
+
+                      {/* Utilization Bar */}
+                      <div className="mb-6 p-4 bg-gray-900 rounded-lg shadow-inner border border-gray-700">
+                        <div className="flex justify-between mb-2 text-gray-300">
+                          <span className="font-semibold">{T.utilization}</span>
+                          <span className="font-bold">{utilization.toFixed(1)}%</span>
+                        </div>
+                        <div className="w-full bg-gray-700 rounded-full h-8 relative">
+                          <div className={`h-8 rounded-full flex items-center justify-end pr-2 transition-all duration-500 ${
+                            utilization > 100 ? 'bg-red-500' : utilization > 80 ? 'bg-yellow-500' : 'bg-green-500'
+                          }`} style={{width: `${Math.min(utilization, 100)}%`}}>
+                            <span className="text-xs font-bold text-white">
+                              {requiredW.toFixed(0)}W / {switchBudget}W
+                            </span>
+                          </div>
+                          {utilization <= 100 && (
+                              <div className="absolute top-0 left-[80%] h-full w-0.5 bg-gray-900 shadow-lg" />
+                          )}
+                        </div>
+                      </div>
+
+                      <ResultBanner
+                        status={powerOK ? (powerOptimal ? 'success' : 'warning') : 'error'}
+                        title={powerOK ? (powerOptimal ? T.optimal : T.marginal) : T.insufficient}
+                        message={
+                          powerOK ? (
+                            powerOptimal 
+                              ? T.optimalText(numCameras, remaining.toFixed(1))
+                              : T.marginalText(utilization.toFixed(1))
+                          ) : (
+                            T.insufficientText(Math.abs(remaining).toFixed(1), maxCameras)
+                          )
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* UPS TAB */}
+                {activeTab === 'ups' && (
+                  <>
+                    {/* Input Panel */}
+                    <InputCard title={T.upsConfig} color="purple">
+                      <div className="grid md:grid-cols-4 gap-4">
+                        <Input label={T.upsRating} value={upsVA} setter={setUpsVA} type="number" color="purple" />
+                        <Input label={T.desiredRuntime} value={desiredRuntime} setter={setDesiredRuntime} type="number" step="0.5" color="purple" />
+                        <Input label={T.batteryAh} value={batteryAh} setter={setBatteryAh} type="number" color="purple" />
+                        <Input label={T.numBatteries} value={numBatteries} setter={setNumBatteries} type="number" color="purple" />
+                      </div>
+                    </InputCard>
+
+                    {/* Analysis Panel */}
+                    <div className="rounded-xl p-6 border-2 border-gray-700 bg-gray-800 shadow-xl">
+                      <h3 className="text-2xl font-bold mb-6 text-white border-b border-gray-700 pb-3">{T.upsAnalysis}</h3>
+                      
+                      <div className="grid md:grid-cols-3 gap-6 mb-8">
+                        <StatusBox title={T.load} value={totalSystemW.toFixed(0)} unit={`${upsLoad.toFixed(1)}% of UPS`} colorClass="text-gray-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.runtime} value={runtimeMin.toFixed(0)} unit={`${runtimeHours.toFixed(1)} ${T.hours}`} colorClass="text-cyan-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.battery} value={batteryWh.toFixed(0)} unit={`${batteryAh}Ah × ${numBatteries}`} colorClass="text-gray-400" icon={<InfoIcon />} />
+                      </div>
+
+                      <ResultBanner
+                        status={upsOK ? (runtimeOK ? 'success' : 'warning') : 'error'}
+                        title={upsOK ? (runtimeOK ? T.upsAdequate : T.shortRuntime) : T.upsUndersized}
+                        message={
+                          upsOK ? (
+                            runtimeOK 
+                              ? T.runtimeMet(runtimeMin.toFixed(0), desiredRuntime)
+                              : T.runtimeShort(runtimeMin.toFixed(0), (desiredRuntime * 60).toFixed(0))
+                          ) : (
+                            T.upsOverloaded(upsLoad.toFixed(1), neededVA)
+                          )
+                        }
+                      />
+
+                      <div className="bg-gray-700 p-4 rounded-lg border border-gray-600 mt-6 shadow-md">
+                        <div className="font-bold mb-2 text-purple-400 flex items-center"><InfoIcon /> {T.recommendations}</div>
+                        <ul className="text-sm space-y-1 ml-4 list-disc text-gray-300">
+                          <li>{T.recommendedUPS} <strong>{neededVA}VA or higher</strong></li>
+                          <li>{T.forRuntime} <strong>{neededAh.toFixed(0)}Ah total battery</strong></li>
+                          <li>{T.currentCapacity} {batteryWh.toFixed(0)}Wh ({(batteryWh * 0.85 / totalSystemW).toFixed(1)} {T.hours} max)</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* CABLE TAB */}
+                {activeTab === 'cable' && (
+                  <>
+                    {/* Input Panel */}
+                    <InputCard title={T.cableConfig} color="green">
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-semibold mb-2 text-gray-300">{T.cableType}</label>
+                          <select value={cableType} onChange={e => setCableType(e.target.value)}
+                            className="w-full px-4 py-3 border-2 border-gray-600 rounded-lg focus:border-green-500 bg-gray-700 text-white transition duration-150">
+                            <option value="cat5e">Cat5e</option>
+                            <option value="cat6">Cat6</option>
+                            <option value="cat6a">Cat6a</option>
+                          </select>
+                        </div>
+                        <Input label={T.cableLength} value={cableLength} setter={setCableLength} type="number" color="green" />
+                      </div>
+                    </InputCard>
+
+                    {/* Analysis Panel */}
+                    <div className="rounded-xl p-6 border-2 border-gray-700 bg-gray-800 shadow-xl">
+                      <h3 className="text-2xl font-bold mb-6 text-white border-b border-gray-700 pb-3">{T.cableAnalysis}</h3>
+                      
+                      <div className="grid md:grid-cols-3 gap-6 mb-8">
+                        <StatusBox title={T.voltageDrop} value={voltageDrop.toFixed(2)} unit={`${dropPercent.toFixed(1)}%`} colorClass="text-gray-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.atCamera} value={voltageAtCamera.toFixed(1)} unit="Min: 38V" colorClass="text-cyan-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.maxDistance} value={maxDistance.toFixed(0)} unit="Safe limit" colorClass="text-gray-400" icon={<InfoIcon />} />
+                      </div>
+
+                      <ResultBanner
+                        status={cableOK ? (cableOptimal ? 'success' : 'warning') : 'error'}
+                        title={cableOK ? (cableOptimal ? T.cableOK : T.highDrop) : T.tooLong}
+                        message={
+                          cableOK ? (
+                            cableOptimal 
+                              ? T.cableSafe(cableLength, dropPercent.toFixed(1))
+                              : T.cableHighDrop(dropPercent.toFixed(1), maxDistance.toFixed(0))
+                          ) : (
+                            T.cableTooLong(cableLength, maxDistance.toFixed(0))
+                          )
+                        }
+                      />
+
+                      <div className="bg-gray-700 p-4 rounded-lg border border-gray-600 mt-6 shadow-md">
+                        <div className="font-bold mb-2 text-green-400 flex items-center"><InfoIcon /> {T.guidelines}</div>
+                        <ul className="text-sm space-y-1 ml-4 list-disc text-gray-300">
+                          <li>{T.maxStandard}</li>
+                          <li>{T.yourSetupMax(maxDistance.toFixed(0), actualCameraW)}</li>
+                          <li>{T.beyondMax(maxDistance.toFixed(0))}</li>
+                          <li>{T.bestPerformance}</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* STORAGE TAB */}
+                {activeTab === 'storage' && (
+                  <>
+                    {/* Input Panel */}
+                    <InputCard title={T.recordingSettings} color="orange">
+                      <div className="grid md:grid-cols-4 gap-4">
+                        <div>
+                          <label className="block text-sm font-semibold mb-2 text-gray-300">{T.resolution}</label>
+                          <select value={resolution} onChange={e => setResolution(e.target.value)}
+                            className="w-full px-4 py-3 border-2 border-gray-600 rounded-lg focus:border-orange-500 bg-gray-700 text-white transition duration-150">
+                            <option value="2mp">1080p (2MP)</option>
+                            <option value="4mp">4MP (2K)</option>
+                            <option value="5mp">5MP</option>
+                            <option value="8mp">4K (8MP)</option>
+                          </select>
+                        </div>
+                        <Input label="FPS" value={fps} setter={setFps} type="number" color="orange" />
+                        <Input label={T.recordingDays} value={recordingDays} setter={setRecordingDays} type="number" color="orange" />
+                        <Input label={T.cameras} value={numCameras} setter={setNumCameras} type="number" color="orange" />
+                      </div>
+                    </InputCard>
+
+                    {/* Requirements Panel */}
+                    <div className="rounded-xl p-6 border-2 border-gray-700 bg-gray-800 shadow-xl">
+                      <h3 className="text-2xl font-bold mb-6 text-white border-b border-gray-700 pb-3">{T.storageReq}</h3>
+                      
+                      <div className="grid md:grid-cols-3 gap-6 mb-8">
+                        <StatusBox title={T.perCameraDay} value={dailyGB.toFixed(1)} unit="GB" colorClass="text-gray-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.totalStorage} value={totalTB.toFixed(2)} unit="TB" colorClass="text-orange-400" icon={<InfoIcon />} />
+                        <StatusBox title={T.bandwidth} value={bandwidth.toFixed(1)} unit="Mbps" colorClass="text-gray-400" icon={<InfoIcon />} />
+                      </div>
+
+                      <div className="bg-gray-700 p-4 rounded-lg border border-gray-600 shadow-md">
+                        <div className="font-bold mb-2 text-orange-400 flex items-center"><InfoIcon /> {T.hddRecommendations}</div>
+                        <ul className="text-sm space-y-1 ml-4 list-disc text-gray-300">
+                          <li>{T.minimumHDD} <strong>{recommendedHDD}TB</strong></li>
+                          <li>{numCameras} {T.cameras} × {recordingDays} {T.recordingDays} = {totalTB.toFixed(2)}TB</li>
+                          <li>{T.surveillanceGrade}</li>
+                          <li>{T.addOverhead(recommendedHDDOverhead)}</li>
+                          <li>{T.raid(recommendedHDDRaid)}</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="text-center mt-6 text-gray-500 text-sm">
+              <p>Professional CCTV Planner | {T.subtitle}</p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- Helper Components for Cleanliness and Style ---
+
+    const InputCard = ({ title, color, children }) => {
+      const colorClass = `text-${color}-400`;
+      const borderClass = `border-${color}-500`;
+      return (
+        <div className={`bg-gray-750 rounded-xl p-6 border-l-4 ${borderClass} shadow-xl`}>
+          <h3 className={`text-xl font-bold mb-4 ${colorClass}`}>{title}</h3>
+          {children}
+        </div>
+      );
+    };
+
+    const Input = ({ label, value, setter, type = 'text', step = '1', placeholder = '', color }) => {
+      const focusClass = `focus:border-${color}-500`;
+      return (
+        <div>
+          <label className="block text-sm font-semibold mb-2 text-gray-300">{label}</label>
+          <input
+            type={type}
+            value={value}
+            onChange={e => setter(+e.target.value)}
+            step={step}
+            placeholder={placeholder || label}
+            className={`w-full px-4 py-3 border-2 border-gray-600 rounded-lg ${focusClass} bg-gray-900 text-white placeholder-gray-500 transition duration-150`}
+          />
+        </div>
+      );
+    };
+
+    const Toggle = ({ isActive, toggle }) => (
+      <button onClick={() => toggle(!isActive)}
+        className={`w-14 h-7 rounded-full transition-colors duration-200 ${isActive ? 'bg-cyan-600' : 'bg-gray-500'}`}>
+        <span className={`block w-5 h-5 bg-white rounded-full transform transition-transform duration-200 shadow-md ${
+          isActive ? 'translate-x-8' : 'translate-x-1'}`} />
+      </button>
+    );
+
+    const ResultBanner = ({ status, title, message }) => {
+      let bgColor, borderColor, icon, titleColor;
+      if (status === 'success') {
+        bgColor = 'bg-green-800/40';
+        borderColor = 'border-green-500';
+        icon = <CheckIcon />;
+        titleColor = 'text-green-400';
+      } else if (status === 'warning') {
+        bgColor = 'bg-yellow-800/40';
+        borderColor = 'border-yellow-500';
+        icon = <AlertIcon />;
+        titleColor = 'text-yellow-400';
+      } else {
+        bgColor = 'bg-red-800/40';
+        borderColor = 'border-red-500';
+        icon = <ErrorIcon />;
+        titleColor = 'text-red-400';
+      }
+
+      return (
+        <div className={`p-4 rounded-lg border-l-4 ${bgColor} ${borderColor} shadow-lg flex items-start`}>
+          <div className={`mr-3 mt-1 ${titleColor}`}>{icon}</div>
+          <div>
+            <div className={`font-bold mb-1 ${titleColor} text-lg`}>{title}</div>
+            <div className="text-sm text-gray-200">{message}</div>
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
